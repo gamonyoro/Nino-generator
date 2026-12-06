@@ -11,7 +11,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud">
-  <div id="title">RE:BUILD NINOMIYA <span>0.02 MY HIDEOUT</span></div>
+  <div id="title">RE:BUILD NINOMIYA <span>0.03 MY HIDEOUT</span></div>
   <div id="modeLabel">🚶 移動モード</div>
   <div id="hint">クリックで視点ロック / WASD移動 / E:建築モード</div>
 </div>
@@ -36,6 +36,7 @@
   <div class="row"><label>スナップ</label><input id="snapToggle" type="checkbox" checked> 0.25m</div>
   <div class="row"><label>視点感度</label><input id="sensSlider" type="range" min="0.4" max="2" step="0.1" value="1"><span id="sensLabel">1.0</span></div>
   <div class="row"><label>写真ポスター</label><input id="photoInput" type="file" accept="image/*"></div>
+  <div class="row"><label>描画品質</label><select id="qualitySel"><option value="low">低（軽い）</option><option value="medium">中</option><option value="high">高</option><option value="ultra">最高</option></select></div>
   <div id="selectedBox" class="hidden">
     <h3>選択中: <span id="selName"></span></h3>
     <div class="row">
