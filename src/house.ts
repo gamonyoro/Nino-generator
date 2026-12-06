@@ -19,7 +19,7 @@ export const FLOOR_MATS: Record<string, { name: string; color: number; rough: nu
 export interface HouseRefs {
   group: THREE.Group; colliders: Collider[];
   wallMaterial: THREE.MeshStandardMaterial; floorMaterial: THREE.MeshStandardMaterial;
-  debris: THREE.Group; lampLights: THREE.PointLight[];
+  debris: THREE.Group; lampLights: THREE.PointLight[]; susuwatari: THREE.Group;
 }
 
 const T = 0.12; // wall thickness
@@ -36,10 +36,10 @@ function wallSeg(list: Collider[], mat: THREE.Material, x1: number, z1: number, 
 export function buildHouse(): HouseRefs {
   const g = new THREE.Group(); const colliders: Collider[] = [];
   const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_MATS.shikkui.color, roughness: .95 });
-  const extMat = new THREE.MeshStandardMaterial({ color: 0xd8cfbc, roughness: .95 });
+  const extMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95 });
   const floorMaterial = new THREE.MeshStandardMaterial({ color: FLOOR_MATS.wood.color, roughness: .75 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: .85 });
-  const tileRoof = new THREE.MeshStandardMaterial({ color: 0x4c5866, roughness: .9 });
+  const tileRoof = new THREE.MeshStandardMaterial({ color: 0x96543e, roughness: .85 });
   const tatamiMat = new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 1 });
 
   // 土台・床 (12m x 8m, 床高0.15)
@@ -106,6 +106,60 @@ export function buildHouse(): HouseRefs {
   const tub = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xeef4f6, roughness: .25 }));
   tub.position.set(5, 0.45, -3.3); tub.castShadow = true; g.add(tub); colliders.push({ minX: 4.25, maxX: 5.75, minZ: -3.75, maxZ: -2.85 });
 
+  // 書斎の出窓 (西面, 洋風) + 煙突
+  const bay = new THREE.Group();
+  const bayGlass = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 2), new THREE.MeshStandardMaterial({ color: 0xbfe3ef, roughness: .1, metalness: .4, transparent: true, opacity: .6 }));
+  bayGlass.position.set(-6.35, 1.45, 2.6); bay.add(bayGlass);
+  const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 2.2), dark); bayFrame.position.set(-6.35, 2.28, 2.6); bay.add(bayFrame);
+  const bayBase = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 2.2), extMat); bayBase.position.set(-6.35, 0.4, 2.6); bay.add(bayBase);
+  const bayRoof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 2.5), tileRoof); bayRoof.position.set(-6.4, 2.5, 2.6); bayRoof.rotation.z = 0.25; bay.add(bayRoof);
+  g.add(bay); colliders.push({ minX: -6.8, maxX: -6, minZ: 1.5, maxZ: 3.7 });
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x9a8d7c, roughness: 1 }));
+  chimney.position.set(2.5, 4.9, -1.6); chimney.castShadow = true; g.add(chimney);
+  // 井戸 (庭)
+  const well = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1 });
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.7, 10, 1, true), stoneMat); ring.position.y = 0.35; ring.castShadow = true; well.add(ring);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(0.52, 12), new THREE.MeshStandardMaterial({ color: 0x1d3442, roughness: .15 }));
+  water.rotation.x = -Math.PI / 2; water.position.y = 0.45; well.add(water);
+  [-0.6, 0.6].forEach(dz => { const p = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), dark); p.position.set(0, 0.75, dz); well.add(p); });
+  const wRoof = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 1.6), tileRoof); wRoof.position.y = 1.6; wRoof.rotation.x = 0.18; well.add(wRoof);
+  const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.24, 8), dark); bucket.position.set(0.1, 0.85, 0); well.add(bucket);
+  well.position.set(8.5, 0, 4.5); g.add(well); colliders.push({ minX: 7.9, maxX: 9.1, minZ: 3.9, maxZ: 5.1 });
+  // 大きなクスノキ + ブランコ + どんぐり
+  const bigTree = new THREE.Group();
+  const bTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 4.6, 9), new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 1 })); bTrunk.position.y = 2.3; bTrunk.castShadow = true; bigTree.add(bTrunk);
+  const bigLeaf = new THREE.MeshStandardMaterial({ color: 0x3f7031, roughness: 1 });
+  [[0, 6.4, 0, 3.4], [1.8, 5.6, 0.8, 2.5], [-1.9, 5.8, -0.6, 2.6], [0.3, 5.4, -1.8, 2.2]].forEach(([x, y, z, r]) => {
+    const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), bigLeaf); c.position.set(x, y, z); c.castShadow = true; bigTree.add(c);
+  });
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), dark); rope.position.set(2.1, 4.4, 0.8); bigTree.add(rope);
+  const swingSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.28), dark); swingSeat.position.set(2.1, 3.2, 0.8); bigTree.add(swingSeat);
+  bigTree.position.set(-9.5, 0, 6.5); g.add(bigTree);
+  colliders.push({ minX: -10.3, maxX: -8.7, minZ: 5.7, maxZ: 7.3 });
+  const acornMat = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: .8 });
+  for (let i = 0; i < 12; i++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), acornMat); a.position.set(-9.5 + Math.sin(i * 2.7) * (1 + (i % 3)), 0.05, 6.5 + Math.cos(i * 2.7) * (1 + (i % 4) * .6)); g.add(a); }
+  // 家庭菜園
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
+  soil.position.set(8, 0.09, -5); soil.receiveShadow = true; g.add(soil);
+  for (let rI = 0; rI < 3; rI++) for (let i = 0; i < 5; i++) {
+    const sp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), bigLeaf); sp.scale.y = 0.8;
+    sp.position.set(6.7 + i * 0.65, 0.3, -5.7 + rI * 0.7); g.add(sp);
+  }
+  // すすわたり風の小さい黒い子たち (浴室の隅と縁側の下)
+  const susuwatari = new THREE.Group(); susuwatari.name = 'susuwatari';
+  const sootMat = new THREE.MeshStandardMaterial({ color: 0x14100e, roughness: 1 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const spots: [number, number, number][] = [[5.2, 0.35, -2.2], [4.4, 0.35, -3.5], [5.6, 0.35, -3.4], [-2, 0.1, 5.1], [-3.4, 0.1, 5.15], [-0.6, 0.1, 5.05], [5.5, 0.35, -1.6], [-4.2, 0.1, 5.2]];
+  spots.forEach(([x, y, z], i) => {
+    const s = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 7), sootMat); s.add(b);
+    [-0.045, 0.045].forEach(dx => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 5), eyeMat); e.position.set(dx, 0.03, 0.095); s.add(e); });
+    s.position.set(x, y, z); s.userData.home = new THREE.Vector3(x, y, z); s.userData.phase = i * 1.3;
+    susuwatari.add(s);
+  });
+  g.add(susuwatari);
+
   // 廃墟の残骸 (片付け対象)
   const debris = new THREE.Group(); debris.name = 'debris';
   const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x6f6a5e, roughness: 1 });
@@ -140,7 +194,7 @@ export function buildHouse(): HouseRefs {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.5), rubbleMat); r.position.set(x, .25, z); r.castShadow = true; g.add(r);
     colliders.push({ minX: x - .45, maxX: x + .45, minZ: z - .45, maxZ: z + .45 });
   });
-  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights };
+  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari };
 }
 
 /** 円(プレイヤー)とAABB群の衝突解決: 押し戻した位置を返す */
