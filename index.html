@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+<title>RE:BUILD NINOMIYA — MY HIDEOUT</title>
+<link rel="stylesheet" href="/src/style.css"/>
+</head>
+<body>
+<div id="app"></div>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div id="title">RE:BUILD NINOMIYA <span>0.01 MY HIDEOUT</span></div>
+  <div id="modeLabel">🚶 移動モード</div>
+  <div id="hint">クリックで視点ロック / WASD移動 / E:建築モード</div>
+</div>
+
+<div id="toolbar">
+  <button data-act="mode">🏠 建築 (E)</button>
+  <button data-act="camera">📷 俯瞰 (C)</button>
+  <button data-act="clean">🧹 片付け</button>
+  <button data-act="daynight">🌙 夜にする</button>
+  <button data-act="save">💾 保存</button>
+  <button data-act="reset">↺ 初期化</button>
+  <button data-act="help">？ 操作</button>
+</div>
+
+<div id="panel" class="hidden">
+  <h3>家具カタログ <small>選んで床をタップで配置</small></h3>
+  <div id="catalog"></div>
+  <h3>内装</h3>
+  <div class="row"><label>壁</label><div id="wallMats" class="chips"></div></div>
+  <div class="row"><label>床</label><div id="floorMats" class="chips"></div></div>
+  <div class="row"><label>時刻</label><input id="timeSlider" type="range" min="0" max="24" step="0.25" value="10"><span id="timeLabel">10:00</span></div>
+  <div class="row"><label>スナップ</label><input id="snapToggle" type="checkbox" checked> 0.25m</div>
+  <div class="row"><label>写真ポスター</label><input id="photoInput" type="file" accept="image/*"></div>
+  <div id="selectedBox" class="hidden">
+    <h3>選択中: <span id="selName"></span></h3>
+    <div class="row">
+      <button data-sel="rotL">⟲ 回転</button><button data-sel="rotR">⟳ 回転</button>
+      <button data-sel="del">🗑 削除</button>
+    </div>
+    <p class="note">ドラッグで移動できます</p>
+  </div>
+</div>
+
+<div id="helpModal" class="hidden">
+  <div class="card">
+    <h2>操作方法</h2>
+    <ul>
+      <li><b>PC:</b> クリック=視点ロック, WASD/矢印=移動, マウス=視点, Shift=ダッシュ, Space=ジャンプ</li>
+      <li><b>スマホ:</b> 左下スティック=移動, 画面ドラッグ=視点</li>
+      <li><b>E / 建築ボタン:</b> 建築モード。カタログから家具を選んで配置</li>
+      <li><b>C:</b> 一人称 ⇔ 俯瞰カメラ</li>
+      <li><b>R:</b> 選択中の家具を45°回転 / <b>Delete:</b> 削除</li>
+      <li>保存は IndexedDB に自動保存（💾ボタンでも保存）。再読み込みで復元されます</li>
+    </ul>
+    <button id="closeHelp">閉じる</button>
+  </div>
+</div>
+
+<div id="joystick"><div id="stick"></div></div>
+<div id="toast"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
