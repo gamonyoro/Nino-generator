@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildHouse, resolveCollision, WALL_MATS, FLOOR_MATS } from './house';
+import { buildStage } from './stage';
 import { CATALOG, catalogById } from './furniture';
 import { defaultSave, loadWorld, saveWorld, clearWorld, snap, type PlacedData, type WorldSave } from './save';
 
@@ -19,6 +20,7 @@ sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -20; sun.shadow.cam
 scene.add(sun); scene.add(sun.target);
 
 const house = buildHouse(); scene.add(house.group);
+const stage = buildStage(); scene.add(stage.group);
 
 // ---------- 状態 ----------
 let state: WorldSave = defaultSave();
@@ -68,15 +70,27 @@ function applyTime(h: number) {
   (document.querySelector('[data-act="daynight"]') as HTMLButtonElement).textContent = night ? '☀️ 昼にする' : '🌙 夜にする';
 }
 timeSlider.addEventListener('input', () => { applyTime(+timeSlider.value); scheduleSave(); });
+const sensSlider = document.getElementById('sensSlider') as HTMLInputElement;
+sensSlider.addEventListener('input', () => { sens = +sensSlider.value; document.getElementById('sensLabel')!.textContent = sens.toFixed(1); });
 
 // ---------- プレイヤー ----------
-const player = { x: 3.9, z: 9.5, y: 0, vy: 0, yaw: 0, pitch: 0 };
+const player = { x: 3.9, z: 9.5, y: 0, vy: 0, yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, vx: 0, vz: 0 };
+let camMode = 0; // 0=一人称 1=三人称 2=俯瞰
 let overview = false;
+let sens = 1;
+const avatar = new THREE.Group();
+{
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.85, 4, 10), new THREE.MeshStandardMaterial({ color: 0x3d5a80, roughness: .9 }));
+  body.position.y = 0.85; body.castShadow = true; avatar.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), new THREE.MeshStandardMaterial({ color: 0xe8c39a, roughness: .8 }));
+  head.position.y = 1.72; avatar.add(head);
+  avatar.visible = false; scene.add(avatar);
+}
 const keys = new Set<string>();
 addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyE') toggleBuild();
-  if (e.code === 'KeyC') toggleCamera();
+  if (e.code === 'KeyC' || e.code === 'KeyV') toggleCamera();
   if (e.code === 'KeyR' && selected) { selected.rotation.y += Math.PI / 4; scheduleSave(); }
   if ((e.code === 'Delete' || e.code === 'Backspace') && selected) deleteSelected();
 });
@@ -85,7 +99,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 // ポインタロック (PC移動モード)
 canvas.addEventListener('click', () => { if (!buildMode && !overview && matchMedia('(pointer:fine)').matches) canvas.requestPointerLock(); });
 document.addEventListener('mousemove', e => {
-  if (document.pointerLockElement === canvas) { player.yaw -= e.movementX * 0.0022; player.pitch = THREE.MathUtils.clamp(player.pitch - e.movementY * 0.0022, -1.4, 1.4); }
+  if (document.pointerLockElement === canvas) { player.tYaw -= e.movementX * 0.0016 * sens; player.tPitch = THREE.MathUtils.clamp(player.tPitch - e.movementY * 0.0016 * sens, -1.35, 1.35); }
 });
 // タッチ視点
 let lookTouch: { id: number; x: number; y: number } | null = null;
@@ -100,7 +114,7 @@ addEventListener('touchmove', e => {
       joy.x = THREE.MathUtils.clamp((t.clientX - cx) / 40, -1, 1); joy.y = THREE.MathUtils.clamp((t.clientY - cy) / 40, -1, 1);
       stickEl.style.transform = `translate(calc(-50% + ${joy.x * 32}px), calc(-50% + ${joy.y * 32}px))`;
     } else if (lookTouch && t.identifier === lookTouch.id && !buildMode) {
-      player.yaw -= (t.clientX - lookTouch.x) * 0.005; player.pitch = THREE.MathUtils.clamp(player.pitch - (t.clientY - lookTouch.y) * 0.005, -1.4, 1.4);
+      player.tYaw -= (t.clientX - lookTouch.x) * 0.0032 * sens; player.tPitch = THREE.MathUtils.clamp(player.tPitch - (t.clientY - lookTouch.y) * 0.0032 * sens, -1.35, 1.35);
       lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
     }
   }
@@ -125,9 +139,11 @@ function toggleBuild(force?: boolean) {
   if (!buildMode) { clearGhost(); document.exitPointerLock?.(); }
 }
 function toggleCamera() {
-  overview = !overview;
-  modeLabel.textContent = overview ? '📷 俯瞰カメラ（ドラッグで回転）' : buildMode ? '🏠 建築モード' : '🚶 移動モード';
+  camMode = (camMode + 1) % 3; overview = camMode === 2;
+  avatar.visible = camMode === 1;
+  modeLabel.textContent = ['🚶 一人称', '🧍 三人称', '📷 俯瞰カメラ（ドラッグで回転）'][camMode];
   if (overview) document.exitPointerLock?.();
+  toast(['一人称カメラ', '三人称カメラ', '俯瞰カメラ'][camMode]);
 }
 function clearGhost() { if (ghost) { scene.remove(ghost); ghost = null; ghostAsset = ''; } document.querySelectorAll('#catalog button').forEach(b => b.classList.remove('on')); }
 function setGhost(assetId: string) {
@@ -217,25 +233,47 @@ const clock = new THREE.Clock();
 function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), 0.05);
+  stage.update(dt, clock.elapsedTime);
+  // すすわたり: 近づくと逃げる
+  house.susuwatari.children.forEach(s => {
+    const home = s.userData.home as THREE.Vector3; const ph = s.userData.phase as number;
+    const dx = s.position.x - player.x, dz = s.position.z - player.z; const d = Math.hypot(dx, dz);
+    if (d < 1.5 && d > 0.01) { s.position.x += (dx / d) * dt * 2.4; s.position.z += (dz / d) * dt * 2.4; s.position.y = home.y + Math.abs(Math.sin(clock.elapsedTime * 14 + ph)) * 0.12; }
+    else { s.position.x += (home.x - s.position.x) * dt * 1.5; s.position.z += (home.z - s.position.z) * dt * 1.5; s.position.y = home.y + Math.sin(clock.elapsedTime * 2 + ph) * 0.015; }
+  });
+  // 視点スムージング
+  const k = Math.min(1, dt * 16);
+  player.yaw += (player.tYaw - player.yaw) * k; player.pitch += (player.tPitch - player.pitch) * k;
   if (!overview) {
-    const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 7 : 3.4);
+    const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 7.5 : 4.2);
     let mx = 0, mz = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) mz -= 1; if (keys.has('KeyS') || keys.has('ArrowDown')) mz += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1; if (keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
     mx += joy.x; mz += joy.y;
-    const len = Math.hypot(mx, mz) || 1; if (len > 1) { mx /= len; mz /= len; }
-    const f = -mz; // 前進量
-    let nx = player.x + (-Math.sin(player.yaw) * f + Math.cos(player.yaw) * mx) * speed * dt;
-    let nz = player.z + (-Math.cos(player.yaw) * f - Math.sin(player.yaw) * mx) * speed * dt;
+    const len = Math.hypot(mx, mz); if (len > 1) { mx /= len; mz /= len; }
+    const f = -mz;
+    const wishX = (-Math.sin(player.yaw) * f + Math.cos(player.yaw) * mx) * speed;
+    const wishZ = (-Math.cos(player.yaw) * f - Math.sin(player.yaw) * mx) * speed;
+    const acc = Math.min(1, dt * 9); // 加減速を滑らかに
+    player.vx += (wishX - player.vx) * acc; player.vz += (wishZ - player.vz) * acc;
+    let nx = player.x + player.vx * dt;
+    let nz = player.z + player.vz * dt;
     [nx, nz] = resolveCollision(nx, nz, 0.35, house.colliders);
     player.x = THREE.MathUtils.clamp(nx, -24, 24); player.z = THREE.MathUtils.clamp(nz, -24, 24);
-    // 床高: 家の内側は0.15, 外は0
     const inHouse = Math.abs(player.x) < 6.2 && player.z > -4.2 && player.z < 5.4;
     const floorY = inHouse ? 0.15 : 0;
     if (keys.has('Space') && player.y <= floorY + 0.01) player.vy = 4.2;
     player.vy -= 12 * dt; player.y += player.vy * dt; if (player.y < floorY) { player.y = floorY; player.vy = 0; }
-    camera.position.set(player.x, player.y + 1.62, player.z);
-    camera.rotation.set(0, 0, 0); camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+    avatar.position.set(player.x, player.y, player.z); avatar.rotation.y = player.yaw + Math.PI;
+    if (camMode === 1) {
+      const bx = player.x + Math.sin(player.yaw) * 4.2, bz = player.z + Math.cos(player.yaw) * 4.2;
+      const [cx2, cz2] = resolveCollision(bx, bz, 0.3, house.colliders);
+      camera.position.set(cx2, player.y + 2.1 - player.pitch * 1.6, cz2);
+      camera.lookAt(player.x, player.y + 1.3, player.z);
+    } else {
+      camera.position.set(player.x, player.y + 1.62, player.z);
+      camera.rotation.set(0, 0, 0); camera.rotateY(player.yaw); camera.rotateX(player.pitch);
+    }
   } else {
     camera.position.set(Math.sin(ovYaw) * ovDist, ovDist * 0.75, Math.cos(ovYaw) * ovDist);
     camera.lookAt(0, 0, 0);
