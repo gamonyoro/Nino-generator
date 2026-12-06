@@ -1,4 +1,4 @@
-# RE:BUILD NINOMIYA — 0.02 MY HIDEOUT
+# RE:BUILD NINOMIYA — 0.03 MY HIDEOUT
 
 終末世界の架空の二ノ宮町で、古民家一軒を改築して自分の隠れ家にする3D建築サンドボックス。最初のプレイ可能版（MVP）です。
 
@@ -16,6 +16,14 @@ npm run dev      # http://localhost:5173
 本番ビルド: `npm run build`（`dist/` が GitHub Pages にそのまま公開できる静的構成、相対パス）
 
 公開手順: このリポジトリを GitHub に push し、Settings → Pages → Source を「GitHub Actions」にすると `.github/workflows/pages.yml` で自動公開されます。
+
+## 0.03 の変更点（描画エンジン強化）
+
+NINOMIYA-RUSH の描画まわりを移植・統合:
+- `src/engine/atmosphere.ts` — sky.ts を移植したシェーダ空（手続き雲・太陽・夕焼け・夜の星、時刻連動）
+- `src/engine/textures.ts` — materials.ts を移植・拡張した手続きテクスチャ（木目・畳・瓦・漆喰・草・土・タイル）
+- `src/engine/compressed-texture.ts` — BC1/S3TC 圧縮をそのまま移植（対応環境のみ、草テクスチャに使用）
+- simulation.ts の品質設定を移植: 低/中/高/最高（DPR・影解像度）、ACESトーンマッピング、RoomEnvironment による環境光(IBL)、影バイアス調整
 
 ## 0.02 の変更点
 
