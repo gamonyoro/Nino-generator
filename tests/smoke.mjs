@@ -14,7 +14,7 @@ await page.screenshot({ path: 'tests/smoke-1-start.png' });
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1000); await page.keyboard.up('KeyW');
 await page.screenshot({ path: 'tests/smoke-2-walk.png' });
 // 俯瞰 + 建築モード
-await page.click('[data-act="camera"]');
+await page.click('[data-act="camera"]'); await page.click('[data-act="camera"]');
 await page.click('[data-act="mode"]');
 await page.waitForTimeout(300);
 // カタログ最初の家具を選択して画面中央付近に配置
