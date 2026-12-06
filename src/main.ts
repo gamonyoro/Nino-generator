@@ -1,23 +1,56 @@
 import * as THREE from 'three';
 import { buildHouse, resolveCollision, WALL_MATS, FLOOR_MATS } from './house';
 import { buildStage } from './stage';
+import { createSky } from './engine/atmosphere';
+import { surfaceTexture, setS3TCSupported } from './engine/textures';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOG, catalogById } from './furniture';
 import { defaultSave, loadWorld, saveWorld, clearWorld, snap, type PlacedData, type WorldSave } from './save';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+setS3TCSupported((renderer as any).extensions?.has?.('WEBGL_compressed_texture_s3tc') ?? false);
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fc7e8); scene.fog = new THREE.Fog(0x9fc7e8, 40, 90);
-const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 200);
+scene.fog = new THREE.Fog(0x9fc7e8, 45, 130);
+{ // 環境光 (IBL): NINOMIYA-RUSH atmosphere と同方式
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), .12).texture;
+  (scene as any).environmentIntensity = 0.38;
+  pmrem.dispose();
+}
+const sky = createSky(scene);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 600);
 function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5a6b46, 0.9); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.2); sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -20; sun.shadow.camera.right = 20; sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
+sun.shadow.camera.left = -22; sun.shadow.camera.right = 22; sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22;
+sun.shadow.camera.far = 120; sun.shadow.normalBias = 0.08; sun.shadow.bias = -0.0002;
 scene.add(sun); scene.add(sun.target);
+
+// ---------- 描画品質 (NINOMIYA-RUSH simulation.ts の設定を移植) ----------
+type Quality = 'low' | 'medium' | 'high' | 'ultra';
+const QSET: Record<Quality, { dpr: number; shadow: number }> = {
+  low: { dpr: 0.8, shadow: 0 }, medium: { dpr: 1, shadow: 512 },
+  high: { dpr: 1.3, shadow: 1024 }, ultra: { dpr: 1.75, shadow: 2048 },
+};
+let quality: Quality = (localStorage.getItem('rebuild-quality') as Quality) || (matchMedia('(pointer:coarse)').matches ? 'medium' : 'high');
+if (!QSET[quality]) quality = 'high';
+function applyQuality() {
+  const q = QSET[quality];
+  renderer.setPixelRatio(Math.min(q.dpr, devicePixelRatio || 1));
+  renderer.shadowMap.enabled = q.shadow > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  sun.castShadow = q.shadow > 0;
+  if (q.shadow > 0 && sun.shadow.mapSize.x !== q.shadow) {
+    sun.shadow.mapSize.set(q.shadow, q.shadow);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null as any; }
+  }
+  const sel = document.getElementById('qualitySel') as HTMLSelectElement | null; if (sel) sel.value = quality;
+  localStorage.setItem('rebuild-quality', quality);
+}
 
 const house = buildHouse(); scene.add(house.group);
 const stage = buildStage(); scene.add(stage.group);
@@ -56,14 +89,13 @@ const timeSlider = document.getElementById('timeSlider') as HTMLInputElement;
 const timeLabel = document.getElementById('timeLabel')!;
 function applyTime(h: number) {
   state.timeOfDay = h;
-  const ang = ((h - 6) / 12) * Math.PI; // 6時=東, 18時=西
-  const day = Math.max(0, Math.sin(ang));
-  sun.position.set(Math.cos(ang) * 30, Math.max(2, Math.sin(ang) * 28), 12);
-  sun.intensity = 0.15 + day * 2.1;
-  hemi.intensity = 0.25 + day * 0.75;
+  const { sunDir, day } = sky.update(h);
+  sun.position.copy(sunDir).multiplyScalar(45); sun.target.position.set(0, 0, 0);
+  sun.intensity = 0.12 + day * 2.4;
+  sun.color.setHSL(0.09 + day * 0.03, 0.55 - day * 0.25, 0.72);
+  hemi.intensity = 0.22 + day * 0.65;
   const night = day < 0.25;
-  const bg = new THREE.Color().lerpColors(new THREE.Color(0x0d1626), new THREE.Color(0x9fc7e8), Math.min(1, day * 1.6));
-  scene.background = bg; (scene.fog as THREE.Fog).color.copy(bg);
+  (scene.fog as THREE.Fog).color.setHSL(0.58, 0.32, 0.06 + day * 0.55);
   house.lampLights.forEach(l => l.intensity = night ? 14 : 0);
   placedMap.forEach(g => { const l = g.getObjectByName('lampLight') as THREE.PointLight | undefined; if (l) l.intensity = night ? 8 : 0; });
   timeLabel.textContent = `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
@@ -72,6 +104,7 @@ function applyTime(h: number) {
 timeSlider.addEventListener('input', () => { applyTime(+timeSlider.value); scheduleSave(); });
 const sensSlider = document.getElementById('sensSlider') as HTMLInputElement;
 sensSlider.addEventListener('input', () => { sens = +sensSlider.value; document.getElementById('sensLabel')!.textContent = sens.toFixed(1); });
+(document.getElementById('qualitySel') as HTMLSelectElement).addEventListener('change', e => { quality = (e.target as HTMLSelectElement).value as Quality; applyQuality(); toast('描画品質: ' + quality); });
 
 // ---------- プレイヤー ----------
 const player = { x: 3.9, z: 9.5, y: 0, vy: 0, yaw: 0, pitch: 0, tYaw: 0, tPitch: 0, vx: 0, vz: 0 };
@@ -190,9 +223,14 @@ CATALOG.forEach(c => { const b = document.createElement('button'); b.textContent
 function chips(el: HTMLElement, mats: Record<string, { name: string }>, cur: string, fn: (k: string) => void) {
   el.innerHTML = ''; Object.entries(mats).forEach(([k, v]) => { const b = document.createElement('button'); b.textContent = v.name; if (k === cur) b.classList.add('on'); b.addEventListener('click', () => fn(k)); el.appendChild(b); });
 }
+function applyFloorTex() {
+  const kind = state.floorMat;
+  house.floorMaterial.map = kind === 'tatami' ? surfaceTexture('tatami', 7, 4) : kind === 'tile' ? surfaceTexture('tile', 7, 4) : surfaceTexture('wood', 5, 3);
+  house.floorMaterial.needsUpdate = true;
+}
 function refreshChips() {
   chips(document.getElementById('wallMats')!, WALL_MATS, state.wallMat, k => { state.wallMat = k; const m = WALL_MATS[k]; house.wallMaterial.color.setHex(m.color); house.wallMaterial.roughness = m.rough; refreshChips(); scheduleSave(); });
-  chips(document.getElementById('floorMats')!, FLOOR_MATS, state.floorMat, k => { state.floorMat = k; const m = FLOOR_MATS[k]; house.floorMaterial.color.setHex(m.color); house.floorMaterial.roughness = m.rough; refreshChips(); scheduleSave(); });
+  chips(document.getElementById('floorMats')!, FLOOR_MATS, state.floorMat, k => { state.floorMat = k; const m = FLOOR_MATS[k]; house.floorMaterial.color.setHex(m.color); house.floorMaterial.roughness = m.rough; applyFloorTex(); refreshChips(); scheduleSave(); });
 }
 refreshChips();
 
@@ -288,6 +326,7 @@ function tick() {
   if (loaded) state = loaded;
   house.wallMaterial.color.setHex(WALL_MATS[state.wallMat]?.color ?? 0xefe9dc);
   house.floorMaterial.color.setHex(FLOOR_MATS[state.floorMat]?.color ?? 0xb0804a);
+  applyFloorTex(); applyQuality();
   house.debris.visible = !state.cleaned;
   state.placed.forEach(d => addPlaced(d));
   timeSlider.value = String(state.timeOfDay); applyTime(state.timeOfDay);
