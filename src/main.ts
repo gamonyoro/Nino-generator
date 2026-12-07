@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildHouse, resolveCollision, WALL_MATS, FLOOR_MATS } from './house';
+import { loadModelHouse } from './modelhouse';
 import { buildStage } from './stage';
 import { createSky } from './engine/atmosphere';
 import { loadPBRSet, applyPBR } from './engine/remoteTextures';
@@ -357,6 +358,17 @@ function tick() {
   loadPBRSet('wood_floor_deck', 5, 3).then(s => { remoteFloor = s; applyFloorTex(); }).catch(() => {});
   loadPBRSet('clay_roof_tiles', 9, 3).then(s => applyPBR(house.roofMaterial, s, true)).catch(() => {});
   loadPBRSet('painted_plaster_wall', 4, 1).then(s => { applyPBR(house.wallMaterial, s, true); }).catch(() => {}); // 外壁は清潔な漆喰(手続き)を維持
+  // 草壁家モデル (0.08): 読込成功後に手続き側の外観シェルと差し替える。失敗時は手続きハウスのまま。
+  loadModelHouse().then(g => {
+    if (!g) return;
+    scene.add(g);
+    house.exterior.visible = false;
+    // 洋館棟コライダはモデルの無い区画 (モデル西壁より西の庭) を塞ぐだけになるため退役させる。
+    // それ以外のコライダは全て従来どおり (当たり判定は house.ts のみ)。
+    const ai = house.colliders.findIndex(c => c.minX === -11.2 && c.maxX === -6 && c.minZ === 0.1 && c.maxZ === 4.7);
+    if (ai >= 0) house.colliders.splice(ai, 1);
+    (window as any).__modelHouse = true;
+  }).catch(() => {});
   toast(loaded ? 'セーブデータを復元しました' : 'ようこそ！ 建築ボタンから家具を置けます');
   (window as any).__gameReady = true;
 })();
