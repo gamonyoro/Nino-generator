@@ -1,14 +1,15 @@
 import * as THREE from 'three';
+import { surfaceTexture } from './engine/textures';
 
 const M = {
-  wood: new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: .8 }),
-  darkWood: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: .85 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: .8, map: surfaceTexture('wood', 1, 1) }),
+  darkWood: new THREE.MeshStandardMaterial({ color: 0x6e4a2c, roughness: .85, map: surfaceTexture('wood', 1, 1) }),
   fabricRed: new THREE.MeshStandardMaterial({ color: 0xa63d40, roughness: .95 }),
   fabricBlue: new THREE.MeshStandardMaterial({ color: 0x3d5a80, roughness: .95 }),
   fabricGreen: new THREE.MeshStandardMaterial({ color: 0x52796f, roughness: .95 }),
   white: new THREE.MeshStandardMaterial({ color: 0xf2ede4, roughness: .9 }),
   black: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .6, metalness: .3 }),
-  tatami: new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 1 }),
+  tatami: new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 1, map: surfaceTexture('tatami', 1, 1) }),
   ceramic: new THREE.MeshStandardMaterial({ color: 0xdde6ea, roughness: .35 }),
   warmLight: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45e, emissiveIntensity: 1.6 }),
   leaf: new THREE.MeshStandardMaterial({ color: 0x4a7c3a, roughness: 1 }),
