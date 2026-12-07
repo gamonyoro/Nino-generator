@@ -1,4 +1,4 @@
-# RE:BUILD NINOMIYA — 0.07 MY HIDEOUT
+# RE:BUILD NINOMIYA — 0.08 MY HIDEOUT
 
 終末世界の架空の二ノ宮町で、古民家一軒を改築して自分の隠れ家にする3D建築サンドボックス。最初のプレイ可能版（MVP）です。
 
@@ -16,6 +16,15 @@ npm run dev      # http://localhost:5173
 本番ビルド: `npm run build`（`dist/` が GitHub Pages にそのまま公開できる静的構成、相対パス）
 
 公開手順: このリポジトリを GitHub に push し、Settings → Pages → Source を「GitHub Actions」にすると `.github/workflows/pages.yml` で自動公開されます。
+
+## 0.08 の変更点（草壁家モデルの組み込み）
+
+- ユーザー提供の3Dモデル「Kusakabe House (My Neighbor Totoro)」(scourdx, CC BY 4.0) を家の外観として組み込み（`public/models/kusakabe.glb`、約9.7MB）
+- 軽量化パイプライン: FBX→glTF変換 → 池・地形・注記・微細小物を除去 → 頂点カラー着色（テクスチャは変換時に喪失したため Revit ファミリ名から推定）→ メッシュ結合・簡略化で約356万 tris → 約27.8万 tris、ドローコール2
+- 配置はゲーム座標に焼き込み: 壁の中心を敷地中心に、南面を手続き側の南壁（z=+4）に一致、床上面 y=0.15
+- 読込成功後に手続き側の外観シェル（外壁・屋根・洋館棟など `house.exterior`）を非表示化。読込中・失敗時は従来の手続きハウスでそのまま遊べる
+- 内装（間仕切り・床・家具配置・照明）と当たり判定は従来どおり house.ts。洋館棟コライダのみ、モデル不在区画を塞ぐだけになるためモデル読込時に退役
+- 既知の割り切り: モデル側の玄関位置と手続き側のドア開口位置は完全には一致しない（出入り時にモデルの壁をすり抜ける箇所がある）。モデル内部の北側の部屋々は外壁コライダで区切られ、プレイ空間は従来の12m×8mのまま
 
 ## 0.07 の変更点（操作・表示バグ修正）
 
@@ -90,6 +99,7 @@ node tests/smoke.mjs   # Playwright: 起動→移動→配置→保存→再読�
 ## 構成
 
 - `src/main.ts` — プレイヤー、建築モード、UI、メインループ
+- `src/modelhouse.ts` — 草壁家モデル（scourdx, CC BY 4.0）の非同期読み込みと外観差し替え (0.08)
 - `src/house.ts` — 古民家・庭の生成、当たり判定（AABB）
 - `src/furniture.ts` — 家具カタログ（全て自作の基本形状、外部素材なし）
 - `src/save.ts` — IndexedDB セーブ（schemaVersion 1、localStorage フォールバック）
@@ -98,7 +108,7 @@ node tests/smoke.mjs   # Playwright: 起動→移動→配置→保存→再読�
 
 ## 素材・ライセンス
 
-現バージョンの3D形状・テクスチャは全てコード生成の自作で、外部素材は未使用。地理は実在の二宮町を参考にした架空区画で、実測データ・実在住宅の内部再現は含まない。
+家の外観は scourdx 氏の「Kusakabe House」(CC BY 4.0、0.08〜)。テクスチャは Poly Haven (CC0) を実行時取得。それ以外の3D形状はコード生成の自作。詳細は `CREDITS.md`。地理は実在の二宮町を参考にした架空区画で、実測データ・実在住宅の内部再現は含まない。
 
 ## 未実装（次候補）
 
