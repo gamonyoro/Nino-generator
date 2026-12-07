@@ -1,4 +1,4 @@
-# RE:BUILD NINOMIYA — 0.04 MY HIDEOUT
+# RE:BUILD NINOMIYA — 0.05 MY HIDEOUT
 
 終末世界の架空の二ノ宮町で、古民家一軒を改築して自分の隠れ家にする3D建築サンドボックス。最初のプレイ可能版（MVP）です。
 
@@ -16,6 +16,13 @@ npm run dev      # http://localhost:5173
 本番ビルド: `npm run build`（`dist/` が GitHub Pages にそのまま公開できる静的構成、相対パス）
 
 公開手順: このリポジトリを GitHub に push し、Settings → Pages → Source を「GitHub Actions」にすると `.github/workflows/pages.yml` で自動公開されます。
+
+## 0.05 の変更点（二宮の実データ取り込み）
+
+- PLATEAUは二宮町未整備のため、OSM + 国土地理院DEMで実データ化（NINOMIYA-RUSH の import-geodata.mjs / geo.ts を移植）
+- 取得実績: OSM 建物84・道路183・鉄道17（二宮駅〜ラディアン〜地点Bの範囲）、DEM 64×93点（標高12.9〜98.1m、全点有効）、geodata.json 75KB
+- ゲーム内: DEM地形メッシュ（敷地周辺は平坦化）、実在建物を押し出し配置、道路・線路を地形に沿って描画。架空の遠景（駅・ホール・住宅・吾妻山コーン）は実データ読込時に非表示
+- データ出典: OpenStreetMap (ODbL)、国土地理院コンテンツ利用規約。`public/data/geodata.json` の sources に記録
 
 ## 0.04 の変更点（外部CC0素材の導入）
 
