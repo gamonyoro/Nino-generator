@@ -158,6 +158,8 @@ addEventListener('touchmove', e => {
 }, { passive: true });
 addEventListener('touchend', e => { for (const t of Array.from(e.changedTouches)) { if (t.identifier === joy.id) { joy.id = -1; joy.x = joy.y = 0; stickEl.style.transform = 'translate(-50%,-50%)'; } if (lookTouch && t.identifier === lookTouch.id) lookTouch = null; } });
 canvas.addEventListener('touchstart', e => { const t = e.changedTouches[0]; if (!lookTouch) lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY }; }, { passive: true });
+canvas.addEventListener('touchmove', e => { if (!buildMode) e.preventDefault(); }, { passive: false }); // 引っ張り更新/スクロールに視点ドラッグを奪われない
+addEventListener('touchcancel', e => { for (const t of Array.from(e.changedTouches)) { if (t.identifier === joy.id) { joy.id = -1; joy.x = joy.y = 0; stickEl.style.transform = 'translate(-50%,-50%)'; } if (lookTouch && t.identifier === lookTouch.id) lookTouch = null; } });
 
 // ---------- 建築モード ----------
 let buildMode = false; let ghost: THREE.Group | null = null; let ghostAsset = '';
