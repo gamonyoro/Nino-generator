@@ -1,4 +1,4 @@
-# RE:BUILD NINOMIYA — 0.03 MY HIDEOUT
+# RE:BUILD NINOMIYA — 0.04 MY HIDEOUT
 
 終末世界の架空の二ノ宮町で、古民家一軒を改築して自分の隠れ家にする3D建築サンドボックス。最初のプレイ可能版（MVP）です。
 
@@ -16,6 +16,12 @@ npm run dev      # http://localhost:5173
 本番ビルド: `npm run build`（`dist/` が GitHub Pages にそのまま公開できる静的構成、相対パス）
 
 公開手順: このリポジトリを GitHub に push し、Settings → Pages → Source を「GitHub Actions」にすると `.github/workflows/pages.yml` で自動公開されます。
+
+## 0.04 の変更点（外部CC0素材の導入）
+
+- 他作者の公開素材として Poly Haven (CC0) の実写PBRテクスチャを導入: 床=wood_floor_deck、瓦=clay_roof_tiles、漆喰=painted_plaster_wall（各 diff/normal/rough の1k、実行時取得・CORS確認済み）
+- 取得失敗時は同梱の手続きテクスチャにフォールバックするのでオフラインでも遊べる
+- 出典・ライセンスは `CREDITS.md` に明記
 
 ## 0.03 の変更点（描画エンジン強化）
 
