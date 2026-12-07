@@ -354,7 +354,7 @@ function tick() {
   }).catch(() => {});
   loadPBRSet('wood_floor_deck', 5, 3).then(s => { remoteFloor = s; applyFloorTex(); }).catch(() => {});
   loadPBRSet('clay_roof_tiles', 9, 3).then(s => applyPBR(house.roofMaterial, s, true)).catch(() => {});
-  loadPBRSet('painted_plaster_wall', 4, 1).then(s => { applyPBR(house.wallMaterial, s, true); applyPBR(house.extMaterial, s, true); }).catch(() => {});
+  loadPBRSet('painted_plaster_wall', 4, 1).then(s => { applyPBR(house.wallMaterial, s, true); }).catch(() => {}); // 外壁は清潔な漆喰(手続き)を維持
   toast(loaded ? 'セーブデータを復元しました' : 'ようこそ！ 建築ボタンから家具を置けます');
   (window as any).__gameReady = true;
 })();
