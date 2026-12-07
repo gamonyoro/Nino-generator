@@ -24,3 +24,12 @@
 ## それ以外
 
 3Dモデル（家・家具・舞台）は全てコード生成の自作です。外部の3Dモデル素材は現在未使用です。
+
+## 実データ (0.05)
+
+| データ | 用途 | ライセンス |
+|---|---|---|
+| OpenStreetMap (二宮駅〜ラディアン周辺の建物・道路・鉄道) | 実在建物の配置・道路描画 | ODbL 1.0 — https://www.openstreetmap.org/copyright |
+| 国土地理院 数値標高モデル (dem5a/dem5b/dem) | 地形 | 国土地理院コンテンツ利用規約 — https://maps.gsi.go.jp/development/ichiran.html |
+
+取得日: 2026-12-07。取得スクリプトは `scripts/import-geodata.mjs`（再実行で更新可能）。
