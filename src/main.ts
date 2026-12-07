@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { buildHouse, resolveCollision, WALL_MATS, FLOOR_MATS } from './house';
 import { buildStage } from './stage';
 import { createSky } from './engine/atmosphere';
+import { loadPBRSet, applyPBR } from './engine/remoteTextures';
+import { loadGeo, makeHeightFn } from './geo';
+import { buildRealStage } from './realstage';
 import { surfaceTexture, setS3TCSupported } from './engine/textures';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CATALOG, catalogById } from './furniture';
@@ -54,6 +57,7 @@ function applyQuality() {
 
 const house = buildHouse(); scene.add(house.group);
 const stage = buildStage(); scene.add(stage.group);
+let groundH: ((x: number, z: number) => number) | null = null;
 
 // ---------- 状態 ----------
 let state: WorldSave = defaultSave();
@@ -223,8 +227,16 @@ CATALOG.forEach(c => { const b = document.createElement('button'); b.textContent
 function chips(el: HTMLElement, mats: Record<string, { name: string }>, cur: string, fn: (k: string) => void) {
   el.innerHTML = ''; Object.entries(mats).forEach(([k, v]) => { const b = document.createElement('button'); b.textContent = v.name; if (k === cur) b.classList.add('on'); b.addEventListener('click', () => fn(k)); el.appendChild(b); });
 }
+let remoteFloor: import('./engine/remoteTextures').PBRSet | null = null;
 function applyFloorTex() {
   const kind = state.floorMat;
+  if (remoteFloor && (kind === 'wood' || kind === 'darkwood' || kind === 'worn')) {
+    applyPBR(house.floorMaterial, remoteFloor);
+    if (kind === 'darkwood') house.floorMaterial.color.setHex(0x9a7a5c);
+    if (kind === 'worn') house.floorMaterial.color.setHex(0xb8a88e);
+    return;
+  }
+  house.floorMaterial.normalMap = null; house.floorMaterial.roughnessMap = null;
   house.floorMaterial.map = kind === 'tatami' ? surfaceTexture('tatami', 7, 4) : kind === 'tile' ? surfaceTexture('tile', 7, 4) : surfaceTexture('wood', 5, 3);
   house.floorMaterial.needsUpdate = true;
 }
@@ -299,7 +311,7 @@ function tick() {
     [nx, nz] = resolveCollision(nx, nz, 0.35, house.colliders);
     player.x = THREE.MathUtils.clamp(nx, -24, 24); player.z = THREE.MathUtils.clamp(nz, -24, 24);
     const inHouse = Math.abs(player.x) < 6.2 && player.z > -4.2 && player.z < 5.4;
-    const floorY = inHouse ? 0.15 : 0;
+    const floorY = inHouse ? 0.15 : (groundH ? groundH(player.x, player.z) : 0);
     if (keys.has('Space') && player.y <= floorY + 0.01) player.vy = 4.2;
     player.vy -= 12 * dt; player.y += player.vy * dt; if (player.y < floorY) { player.y = floorY; player.vy = 0; }
     avatar.position.set(player.x, player.y, player.z); avatar.rotation.y = player.yaw + Math.PI;
@@ -331,6 +343,18 @@ function tick() {
   state.placed.forEach(d => addPlaced(d));
   timeSlider.value = String(state.timeOfDay); applyTime(state.timeOfDay);
   refreshChips(); tick();
+  // 外部CC0テクスチャ (Poly Haven) を非同期で差し替え。失敗しても手続きテクスチャで継続。
+  loadGeo().then(geo => {
+    if (!geo?.dem) return;
+    const hfn = makeHeightFn(geo.dem);
+    scene.add(buildRealStage(geo, hfn));
+    stage.fictional.visible = false; stage.ground.visible = false;
+    stage.sea.position.set(0, -0.4, 715); stage.sea.scale.set(4, 6, 1);
+    groundH = hfn;
+  }).catch(() => {});
+  loadPBRSet('wood_floor_deck', 5, 3).then(s => { remoteFloor = s; applyFloorTex(); }).catch(() => {});
+  loadPBRSet('clay_roof_tiles', 9, 3).then(s => applyPBR(house.roofMaterial, s, true)).catch(() => {});
+  loadPBRSet('painted_plaster_wall', 4, 1).then(s => { applyPBR(house.wallMaterial, s, true); applyPBR(house.extMaterial, s, true); }).catch(() => {});
   toast(loaded ? 'セーブデータを復元しました' : 'ようこそ！ 建築ボタンから家具を置けます');
   (window as any).__gameReady = true;
 })();
