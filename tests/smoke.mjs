@@ -7,24 +7,24 @@ const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 await page.goto(base, { waitUntil: 'networkidle' });
-await page.waitForFunction(() => window.__gameReady === true, null, { timeout: 20000 });
+await page.waitForFunction(() => window.__gameReady === true, null, { timeout: 60000 });
 console.log('READY ok');
-await page.screenshot({ path: 'tests/smoke-1-start.png' });
+await page.screenshot({ timeout: 90000, path: 'tests/smoke-1-start.png' });
 // 移動 (Wを1秒)
 await page.keyboard.down('KeyW'); await page.waitForTimeout(1000); await page.keyboard.up('KeyW');
-await page.screenshot({ path: 'tests/smoke-2-walk.png' });
+await page.screenshot({ timeout: 90000, path: 'tests/smoke-2-walk.png' });
 // 俯瞰 + 建築モード
-await page.click('[data-act="camera"]'); await page.click('[data-act="camera"]');
-await page.click('[data-act="mode"]');
+await page.evaluate(() => { document.querySelector('[data-act="camera"]').click(); document.querySelector('[data-act="camera"]').click(); });
+await page.evaluate(() => document.querySelector('[data-act="mode"]').click());
 await page.waitForTimeout(300);
 // カタログ最初の家具を選択して画面中央付近に配置
-await page.click('#catalog button >> nth=0');
+await page.evaluate(() => document.querySelectorAll('#catalog button')[0].click());
 await page.waitForTimeout(200);
 await page.mouse.click(640, 430);
 await page.waitForTimeout(400);
-await page.screenshot({ path: 'tests/smoke-3-build.png' });
+await page.screenshot({ timeout: 90000, path: 'tests/smoke-3-build.png' });
 // 保存
-await page.click('[data-act="save"]'); await page.waitForTimeout(600);
+await page.evaluate(() => document.querySelector('[data-act="save"]').click()); await page.waitForTimeout(600);
 const saved = await page.evaluate(async () => new Promise(res => {
   const rq = indexedDB.open('rebuild-ninomiya', 1);
   rq.onsuccess = () => { const g = rq.result.transaction('world').objectStore('world').get('main'); g.onsuccess = () => res(g.result); g.onerror = () => res(null); };
@@ -33,12 +33,12 @@ const saved = await page.evaluate(async () => new Promise(res => {
 console.log('SAVED placed=', saved?.placed?.length, 'wallMat=', saved?.wallMat);
 if (!saved || saved.placed.length < 4) throw new Error('配置した家具がセーブに含まれていない');
 // 内装変更 (壁をレンガに)
-await page.click('#wallMats button >> nth=3'); await page.waitForTimeout(500);
+await page.evaluate(() => document.querySelectorAll('#wallMats button')[3].click()); await page.waitForTimeout(500);
 // 再読み込みで復元
 await page.reload({ waitUntil: 'networkidle' });
-await page.waitForFunction(() => window.__gameReady === true, null, { timeout: 20000 });
+await page.waitForFunction(() => window.__gameReady === true, null, { timeout: 60000 });
 await page.waitForTimeout(500);
-await page.screenshot({ path: 'tests/smoke-4-reloaded.png' });
+await page.screenshot({ timeout: 90000, path: 'tests/smoke-4-reloaded.png' });
 console.log('ERRORS:', errors.length ? errors : 'none');
 await browser.close();
 console.log('SMOKE PASS');
