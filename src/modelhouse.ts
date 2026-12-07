@@ -43,7 +43,7 @@ export async function loadModelHouse(): Promise<THREE.Group | null> {
       if (Number.isFinite(count) && count > 0) {
         const texts = await Promise.all(
           Array.from({ length: count }, (_, i) =>
-            fetch(`models/kusakabe.glb.b64.part${String(i).padStart(2, '0')}`).then(r => {
+            fetch(`models/kusakabe.glb.b64.part${String(i).padStart(3, '0')}`).then(r => {
               if (!r.ok) throw new Error('part fetch failed');
               return r.text();
             }),
