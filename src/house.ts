@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfaceTexture } from './engine/textures';
 
 export interface Collider { minX: number; maxX: number; minZ: number; maxZ: number }
 export const WALL_MATS: Record<string, { name: string; color: number; rough: number }> = {
@@ -20,6 +21,7 @@ export interface HouseRefs {
   group: THREE.Group; colliders: Collider[];
   wallMaterial: THREE.MeshStandardMaterial; floorMaterial: THREE.MeshStandardMaterial;
   debris: THREE.Group; lampLights: THREE.PointLight[]; susuwatari: THREE.Group;
+  roofMaterial: THREE.MeshStandardMaterial; extMaterial: THREE.MeshStandardMaterial;
 }
 
 const T = 0.12; // wall thickness
@@ -35,12 +37,12 @@ function wallSeg(list: Collider[], mat: THREE.Material, x1: number, z1: number, 
 
 export function buildHouse(): HouseRefs {
   const g = new THREE.Group(); const colliders: Collider[] = [];
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_MATS.shikkui.color, roughness: .95 });
-  const extMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95 });
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: FLOOR_MATS.wood.color, roughness: .75 });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: .85 });
-  const tileRoof = new THREE.MeshStandardMaterial({ color: 0x96543e, roughness: .85 });
-  const tatamiMat = new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 1 });
+  const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_MATS.shikkui.color, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
+  const extMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
+  const floorMaterial = new THREE.MeshStandardMaterial({ color: FLOOR_MATS.wood.color, roughness: .75, map: surfaceTexture('wood', 5, 3) });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x8a6844, roughness: .85, map: surfaceTexture('wood', 3, 1) });
+  const tileRoof = new THREE.MeshStandardMaterial({ color: 0x96543e, roughness: .85, map: surfaceTexture('roof', 9, 3) });
+  const tatamiMat = new THREE.MeshStandardMaterial({ color: 0xd8cc9e, roughness: 1, map: surfaceTexture('tatami', 1, 1) });
 
   // 土台・床 (12m x 8m, 床高0.15)
   const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 8), floorMaterial);
@@ -140,7 +142,7 @@ export function buildHouse(): HouseRefs {
   const acornMat = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: .8 });
   for (let i = 0; i < 12; i++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), acornMat); a.position.set(-9.5 + Math.sin(i * 2.7) * (1 + (i % 3)), 0.05, 6.5 + Math.cos(i * 2.7) * (1 + (i % 4) * .6)); g.add(a); }
   // 家庭菜園
-  const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0x4a3421, roughness: 1 }));
+  const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0xb59a80, roughness: 1, map: surfaceTexture('soil', 2, 1) }));
   soil.position.set(8, 0.09, -5); soil.receiveShadow = true; g.add(soil);
   for (let rI = 0; rI < 3; rI++) for (let i = 0; i < 5; i++) {
     const sp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 6, 5), bigLeaf); sp.scale.y = 0.8;
@@ -173,7 +175,7 @@ export function buildHouse(): HouseRefs {
   g.add(debris);
 
   // 庭 (25x25 敷地 + 外周)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x5d7d43, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0xb9c4a4, roughness: 1, map: surfaceTexture('grass', 34, 34) }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.02; ground.receiveShadow = true; ground.name = 'ground'; g.add(ground);
   const pathMat = new THREE.MeshStandardMaterial({ color: 0xb9ac93, roughness: 1 });
   for (let i = 0; i < 5; i++) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.7), pathMat); st.position.set(3.9, 0.01, 5.6 + i * 1.05); st.receiveShadow = true; g.add(st); }
@@ -194,7 +196,7 @@ export function buildHouse(): HouseRefs {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.5), rubbleMat); r.position.set(x, .25, z); r.castShadow = true; g.add(r);
     colliders.push({ minX: x - .45, maxX: x + .45, minZ: z - .45, maxZ: z + .45 });
   });
-  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari };
+  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari, roofMaterial: tileRoof, extMaterial: extMat };
 }
 
 /** 円(プレイヤー)とAABB群の衝突解決: 押し戻した位置を返す */
