@@ -22,3 +22,18 @@ describe('catalog', () => {
   it('家具が10種類以上', () => { expect(CATALOG.length).toBeGreaterThanOrEqual(10); });
   it('全家具が生成できる', () => { CATALOG.forEach(c => { const g = c.build(); expect(g.children.length).toBeGreaterThan(0); }); });
 });
+
+import { demHeight, makeHeightFn, type DemGrid } from '../src/geo';
+const grid: DemGrid = { x: -10, z: -10, step: 10, nx: 3, nz: 3, elevations: [0, 10, 20, 10, 20, 30, 20, 30, 40] };
+describe('geo DEM', () => {
+  it('bilinear interpolation', () => {
+    expect(demHeight(grid, 0, 0)).toBeCloseTo(20);
+    expect(demHeight(grid, -5, -5)).toBeCloseTo(10);
+    expect(demHeight(grid, 99, 0)).toBeNull();
+  });
+  it('height fn flattens the house plot', () => {
+    const h = makeHeightFn(grid);
+    expect(h(0, 0)).toBe(0);
+    expect(h(3, 3)).toBe(0);
+  });
+});
