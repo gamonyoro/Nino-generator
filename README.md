@@ -1,4 +1,4 @@
-# RE:BUILD NINOMIYA — 0.06 MY HIDEOUT
+# RE:BUILD NINOMIYA — 0.07 MY HIDEOUT
 
 終末世界の架空の二ノ宮町で、古民家一軒を改築して自分の隠れ家にする3D建築サンドボックス。最初のプレイ可能版（MVP）です。
 
@@ -16,6 +16,11 @@ npm run dev      # http://localhost:5173
 本番ビルド: `npm run build`（`dist/` が GitHub Pages にそのまま公開できる静的構成、相対パス）
 
 公開手順: このリポジトリを GitHub に push し、Settings → Pages → Source を「GitHub Actions」にすると `.github/workflows/pages.yml` で自動公開されます。
+
+## 0.07 の変更点（操作・表示バグ修正）
+
+- 下を向けなくなる問題: iOSの引っ張り更新/スクロールが視点ドラッグを奪っていた。canvas に touch-action:none、overscroll-behavior:none、touchcancel で視点状態リセットを追加
+- 窓のザワザワ（z-fighting）: 窓枠・ガラス・円形窓が壁面と同一面/食い込み配置だったため、全て壁面から離して再配置
 
 ## 0.06 の変更点（トトロハウス感の強化）
 
