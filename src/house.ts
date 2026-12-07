@@ -108,16 +108,58 @@ export function buildHouse(): HouseRefs {
   const tub = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xeef4f6, roughness: .25 }));
   tub.position.set(5, 0.45, -3.3); tub.castShadow = true; g.add(tub); colliders.push({ minX: 4.25, maxX: 5.75, minZ: -3.75, maxZ: -2.85 });
 
-  // 書斎の出窓 (西面, 洋風) + 煙突
-  const bay = new THREE.Group();
-  const bayGlass = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 2), new THREE.MeshStandardMaterial({ color: 0xbfe3ef, roughness: .1, metalness: .4, transparent: true, opacity: .6 }));
-  bayGlass.position.set(-6.35, 1.45, 2.6); bay.add(bayGlass);
-  const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 2.2), dark); bayFrame.position.set(-6.35, 2.28, 2.6); bay.add(bayFrame);
-  const bayBase = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 2.2), extMat); bayBase.position.set(-6.35, 0.4, 2.6); bay.add(bayBase);
-  const bayRoof = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 2.5), tileRoof); bayRoof.position.set(-6.4, 2.5, 2.6); bayRoof.rotation.z = 0.25; bay.add(bayRoof);
-  g.add(bay); colliders.push({ minX: -6.8, maxX: -6, minZ: 1.5, maxZ: 3.7 });
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), new THREE.MeshStandardMaterial({ color: 0x9a8d7c, roughness: 1 }));
+  // 洋館棟 (西側に張り出す2階建て・草壁家風のシルエット) — 外観専用
+  const annex = new THREE.Group();
+  const annexBody = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.6, 4.4), extMat);
+  annexBody.position.set(-8.2, 1.95, 2.4); annexBody.castShadow = true; annexBody.receiveShadow = true; annex.add(annexBody);
+  // 急勾配の切妻屋根 (棟は南北)
+  const aAng = 0.72, aRise = 2.2 * Math.tan(aAng), aSlab = 3.1;
+  [-1, 1].forEach(s => {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(aSlab, 0.1, 4.9), tileRoof);
+    slab.position.set(-8.2 + s * 1.05, 3.75 + aRise / 2, 2.4); slab.rotation.z = -s * aAng; slab.castShadow = true; annex.add(slab);
+    const tri = new THREE.Shape([new THREE.Vector2(-2.2, 0), new THREE.Vector2(2.2, 0), new THREE.Vector2(0, aRise)]);
+    const gg = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.1, bevelEnabled: false }), extMat);
+    gg.position.set(-8.2, 3.75, 2.4 + s * 2.2 - 0.05); annex.add(gg);
+  });
+  const aRidge = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.18, 4.9), tileRoof); aRidge.position.set(-8.2, 3.75 + aRise, 2.4); annex.add(aRidge);
+  // 塔 (西の角, 円形窓つき)
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.88, 5.2, 12), extMat);
+  tower.position.set(-10.3, 2.6, 0.35); tower.castShadow = true; annex.add(tower);
+  const tRoof = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.7, 12), tileRoof);
+  tRoof.position.set(-10.3, 6.05, 0.35); tRoof.castShadow = true; annex.add(tRoof);
+  const roundWin = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), glass);
+  roundWin.position.set(-11.13, 4.3, 0.35); roundWin.rotation.y = -Math.PI / 2; annex.add(roundWin);
+  const roundFrame = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 20), new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: .6 }));
+  roundFrame.position.copy(roundWin.position); roundFrame.rotation.y = Math.PI / 2; annex.add(roundFrame);
+  // 洋館の窓 (白枠+格子, 西面に上下2つ)
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: .6 });
+  [1.5, 3.1].forEach(y => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 1.05), frameMat); f.position.set(-10.42, y, 2.6); annex.add(f);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.85), glass); gl.position.set(-10.47, y, 2.6); annex.add(gl);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), dark); barV.position.set(-10.48, y, 2.6); annex.add(barV);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.85), dark); barH.position.set(-10.48, y, 2.6); annex.add(barH);
+  });
+  // レンガ煙突 (洋館の屋根から)
+  const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a5040, roughness: 1 });
+  const aChimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.1, 0.55), brickMat);
+  aChimney.position.set(-7.3, 6.1, 2.4); aChimney.castShadow = true; annex.add(aChimney);
+  const aChimCap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.7), dark); aChimCap.position.set(-7.3, 7.2, 2.4); annex.add(aChimCap);
+  g.add(annex); colliders.push({ minX: -11.2, maxX: -6, minZ: 0.1, maxZ: 4.7 });
+  // 本棟の煙突もレンガ色に
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), brickMat);
   chimney.position.set(2.5, 4.9, -1.6); chimney.castShadow = true; g.add(chimney);
+  // 本棟の柱・梁 (南面の構造材で古民家らしく)
+  [[-6, 4.06], [6, 4.06], [-6, -4.06], [6, -4.06]].forEach(([x, z]) => {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.2), dark); post.position.set(x, 1.5, z); post.castShadow = true; g.add(post);
+  });
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.18, 0.1), dark); beam.position.set(0, 2.68, 4.06); g.add(beam);
+  const beamN = beam.clone(); beamN.position.z = -4.06; g.add(beamN);
+  // 南面の格子窓2つ
+  [1.2, 5.3].forEach(x => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.06), dark); f.position.set(x, 1.6, 4.03); g.add(f);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.04, 0.05), shojiMat); s.position.set(x, 1.6, 4.05); g.add(s);
+    [-0.28, 0.28].forEach(dx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.04, 0.06), dark); b.position.set(x + dx, 1.6, 4.06); g.add(b); });
+  });
   // 井戸 (庭)
   const well = new THREE.Group();
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d8d84, roughness: 1 });
@@ -130,17 +172,17 @@ export function buildHouse(): HouseRefs {
   well.position.set(8.5, 0, 4.5); g.add(well); colliders.push({ minX: 7.9, maxX: 9.1, minZ: 3.9, maxZ: 5.1 });
   // 大きなクスノキ + ブランコ + どんぐり
   const bigTree = new THREE.Group();
-  const bTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 4.6, 9), new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 1 })); bTrunk.position.y = 2.3; bTrunk.castShadow = true; bigTree.add(bTrunk);
+  const bTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.05, 5.6, 9), new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 1 })); bTrunk.position.y = 2.8; bTrunk.castShadow = true; bigTree.add(bTrunk);
   const bigLeaf = new THREE.MeshStandardMaterial({ color: 0x3f7031, roughness: 1 });
-  [[0, 6.4, 0, 3.4], [1.8, 5.6, 0.8, 2.5], [-1.9, 5.8, -0.6, 2.6], [0.3, 5.4, -1.8, 2.2]].forEach(([x, y, z, r]) => {
+  [[0, 7.6, 0, 4.3], [2.2, 6.6, 0.8, 3.1], [-2.3, 6.9, -0.6, 3.2], [0.3, 6.3, -2.1, 2.7], [-0.8, 8.6, 1.2, 3]].forEach(([x, y, z, r]) => {
     const c = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), bigLeaf); c.position.set(x, y, z); c.castShadow = true; bigTree.add(c);
   });
-  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), dark); rope.position.set(2.1, 4.4, 0.8); bigTree.add(rope);
-  const swingSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.28), dark); swingSeat.position.set(2.1, 3.2, 0.8); bigTree.add(swingSeat);
-  bigTree.position.set(-9.5, 0, 6.5); g.add(bigTree);
-  colliders.push({ minX: -10.3, maxX: -8.7, minZ: 5.7, maxZ: 7.3 });
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.4, 6), dark); rope.position.set(2.6, 5.2, 0.8); bigTree.add(rope);
+  const swingSeat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.28), dark); swingSeat.position.set(2.6, 4, 0.8); bigTree.add(swingSeat);
+  bigTree.position.set(-8.5, 0, -7.5); g.add(bigTree);
+  colliders.push({ minX: -9.3, maxX: -7.7, minZ: -8.3, maxZ: -6.7 });
   const acornMat = new THREE.MeshStandardMaterial({ color: 0x7a4a22, roughness: .8 });
-  for (let i = 0; i < 12; i++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), acornMat); a.position.set(-9.5 + Math.sin(i * 2.7) * (1 + (i % 3)), 0.05, 6.5 + Math.cos(i * 2.7) * (1 + (i % 4) * .6)); g.add(a); }
+  for (let i = 0; i < 12; i++) { const a = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 5), acornMat); a.position.set(-8.5 + Math.sin(i * 2.7) * (1 + (i % 3)), 0.05, -7.5 + Math.cos(i * 2.7) * (1 + (i % 4) * .6)); g.add(a); }
   // 家庭菜園
   const soil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0xb59a80, roughness: 1, map: surfaceTexture('soil', 2, 1) }));
   soil.position.set(8, 0.09, -5); soil.receiveShadow = true; g.add(soil);
