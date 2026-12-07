@@ -78,8 +78,9 @@ export function buildHouse(): HouseRefs {
   g.add(wallSeg(colliders, wallMaterial, 3.2, 0, 6, 0));
   // 窓 (北面・ガラス)
   const glass = new THREE.MeshStandardMaterial({ color: 0xbfe3ef, roughness: .1, metalness: .4, transparent: true, opacity: .55 });
-  [[-3.5, -4], [1, -4], [4.6, -4]].forEach(([x, z]) => {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.05), glass); w.position.set(x, 1.6, z); g.add(w);
+  [[-3.5], [1], [4.6]].forEach(([x]) => {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.26, 0.06), dark); f.position.set(x, 1.6, -4.09); g.add(f);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.05), glass); w.position.set(x, 1.6, -4.13); g.add(w);
   });
   // 縁側デッキ (南, z=4..5.3)
   const engawa = new THREE.Mesh(new THREE.BoxGeometry(9, 0.14, 1.3), dark);
@@ -128,16 +129,16 @@ export function buildHouse(): HouseRefs {
   const tRoof = new THREE.Mesh(new THREE.ConeGeometry(1.2, 1.7, 12), tileRoof);
   tRoof.position.set(-10.3, 6.05, 0.35); tRoof.castShadow = true; annex.add(tRoof);
   const roundWin = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), glass);
-  roundWin.position.set(-11.13, 4.3, 0.35); roundWin.rotation.y = -Math.PI / 2; annex.add(roundWin);
+  roundWin.position.set(-11.18, 4.3, 0.35); roundWin.rotation.y = -Math.PI / 2; annex.add(roundWin);
   const roundFrame = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 20), new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: .6 }));
   roundFrame.position.copy(roundWin.position); roundFrame.rotation.y = Math.PI / 2; annex.add(roundFrame);
   // 洋館の窓 (白枠+格子, 西面に上下2つ)
   const frameMat = new THREE.MeshStandardMaterial({ color: 0xf7f3e8, roughness: .6 });
   [1.5, 3.1].forEach(y => {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 1.05), frameMat); f.position.set(-10.42, y, 2.6); annex.add(f);
-    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.85), glass); gl.position.set(-10.47, y, 2.6); annex.add(gl);
-    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), dark); barV.position.set(-10.48, y, 2.6); annex.add(barV);
-    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.85), dark); barH.position.set(-10.48, y, 2.6); annex.add(barH);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.15, 1.05), frameMat); f.position.set(-10.47, y, 2.6); annex.add(f);
+    const gl = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.95, 0.85), glass); gl.position.set(-10.53, y, 2.6); annex.add(gl);
+    const barV = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 0.06), dark); barV.position.set(-10.55, y, 2.6); annex.add(barV);
+    const barH = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.85), dark); barH.position.set(-10.55, y, 2.6); annex.add(barH);
   });
   // レンガ煙突 (洋館の屋根から)
   const brickMat = new THREE.MeshStandardMaterial({ color: 0x9a5040, roughness: 1 });
@@ -156,9 +157,9 @@ export function buildHouse(): HouseRefs {
   const beamN = beam.clone(); beamN.position.z = -4.06; g.add(beamN);
   // 南面の格子窓2つ
   [1.2, 5.3].forEach(x => {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.06), dark); f.position.set(x, 1.6, 4.03); g.add(f);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.04, 0.05), shojiMat); s.position.set(x, 1.6, 4.05); g.add(s);
-    [-0.28, 0.28].forEach(dx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.04, 0.06), dark); b.position.set(x + dx, 1.6, 4.06); g.add(b); });
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.06), dark); f.position.set(x, 1.6, 4.11); g.add(f);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.04, 0.05), shojiMat); s.position.set(x, 1.6, 4.1); g.add(s);
+    [-0.28, 0.28].forEach(dx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.04, 0.06), dark); b.position.set(x + dx, 1.6, 4.15); g.add(b); });
   });
   // 井戸 (庭)
   const well = new THREE.Group();
