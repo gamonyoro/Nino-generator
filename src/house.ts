@@ -22,6 +22,8 @@ export interface HouseRefs {
   wallMaterial: THREE.MeshStandardMaterial; floorMaterial: THREE.MeshStandardMaterial;
   debris: THREE.Group; lampLights: THREE.PointLight[]; susuwatari: THREE.Group;
   roofMaterial: THREE.MeshStandardMaterial; extMaterial: THREE.MeshStandardMaterial;
+  /** 外観専用グループ (外壁・屋根・洋館棟など)。0.08: 実モデル読込後に非表示化する */
+  exterior: THREE.Group;
 }
 
 const T = 0.12; // wall thickness
@@ -37,6 +39,7 @@ function wallSeg(list: Collider[], mat: THREE.Material, x1: number, z1: number, 
 
 export function buildHouse(): HouseRefs {
   const g = new THREE.Group(); const colliders: Collider[] = [];
+  const exterior = new THREE.Group(); exterior.name = 'exterior'; g.add(exterior);
   const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_MATS.shikkui.color, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
   const extMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
   const floorMaterial = new THREE.MeshStandardMaterial({ color: FLOOR_MATS.wood.color, roughness: .75, map: surfaceTexture('wood', 5, 3) });
@@ -53,20 +56,20 @@ export function buildHouse(): HouseRefs {
     t.position.set(-5.2 + j * 1.48, 0.165, -3.1 + i * 1.65); t.receiveShadow = true; g.add(t);
   }
   // 外壁: 南(+Z)に玄関ドア開口 x∈[3.4,4.4] と縁側開口 x∈[-5.5,-0.5] を空ける
-  g.add(wallSeg(colliders, extMat, -6, 4, -5, 4));
-  g.add(wallSeg(colliders, extMat, -1, 4, 3.4, 4));
-  g.add(wallSeg(colliders, extMat, 4.4, 4, 6, 4));
-  g.add(wallSeg(colliders, extMat, -6, -4, 6, -4)); // 北
-  g.add(wallSeg(colliders, extMat, -6, -4, -6, 4)); // 西
-  g.add(wallSeg(colliders, extMat, 6, -4, 6, 4));   // 東
+  exterior.add(wallSeg(colliders, extMat, -6, 4, -5, 4));
+  exterior.add(wallSeg(colliders, extMat, -1, 4, 3.4, 4));
+  exterior.add(wallSeg(colliders, extMat, 4.4, 4, 6, 4));
+  exterior.add(wallSeg(colliders, extMat, -6, -4, 6, -4)); // 北
+  exterior.add(wallSeg(colliders, extMat, -6, -4, -6, 4)); // 西
+  exterior.add(wallSeg(colliders, extMat, 6, -4, 6, 4));   // 東
   // 南壁の開口上部（まぐさ）
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(4, 0.6, T), extMat);
-  lintel.position.set(-3, 2.45, 4); g.add(lintel);
+  lintel.position.set(-3, 2.45, 4); exterior.add(lintel);
   const lintel2 = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, T), extMat);
-  lintel2.position.set(3.9, 2.45, 4); g.add(lintel2);
+  lintel2.position.set(3.9, 2.45, 4); exterior.add(lintel2);
   // 縁側側の障子 (開口の両端に固定, 中央は出入り可能)
   const shojiMat = new THREE.MeshStandardMaterial({ color: 0xfff6dd, roughness: .9, transparent: true, opacity: .85 });
-  [[-4.6], [-1.4]].forEach(([x]) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2, 0.05), shojiMat); s.position.set(x, 1.15, 4); g.add(s); });
+  [[-4.6], [-1.4]].forEach(([x]) => { const s = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2, 0.05), shojiMat); s.position.set(x, 1.15, 4); exterior.add(s); });
   // 間仕切り: 和室|中央 x=-1.5, z=-4..0.2 にドア開口 z∈[-0.8,0.2]
   g.add(wallSeg(colliders, wallMaterial, -1.5, -4, -1.5, -0.8));
   g.add(wallSeg(colliders, wallMaterial, -1.5, 0.2, -1.5, 1.2));
@@ -79,22 +82,22 @@ export function buildHouse(): HouseRefs {
   // 窓 (北面・ガラス)
   const glass = new THREE.MeshStandardMaterial({ color: 0xbfe3ef, roughness: .1, metalness: .4, transparent: true, opacity: .55 });
   [[-3.5], [1], [4.6]].forEach(([x]) => {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.26, 0.06), dark); f.position.set(x, 1.6, -4.09); g.add(f);
-    const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.05), glass); w.position.set(x, 1.6, -4.13); g.add(w);
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.26, 0.06), dark); f.position.set(x, 1.6, -4.09); exterior.add(f);
+    const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.05), glass); w.position.set(x, 1.6, -4.13); exterior.add(w);
   });
   // 縁側デッキ (南, z=4..5.3)
   const engawa = new THREE.Mesh(new THREE.BoxGeometry(9, 0.14, 1.3), dark);
   engawa.position.set(-1, 0.07, 4.65); engawa.receiveShadow = true; engawa.castShadow = true; g.add(engawa);
   // 屋根 (切妻, 瓦色)
   const roofL = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.12, 5.6), tileRoof);
-  roofL.position.set(0, 3.9, -2.25); roofL.rotation.x = -0.5; roofL.castShadow = true; g.add(roofL);
-  const roofR = roofL.clone(); roofR.position.z = 2.25; roofR.rotation.x = 0.5; g.add(roofR);
-  const ridge = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.22, 0.5), tileRoof); ridge.position.set(0, 5.05, 0); g.add(ridge);
+  roofL.position.set(0, 3.9, -2.25); roofL.rotation.x = -0.5; roofL.castShadow = true; exterior.add(roofL);
+  const roofR = roofL.clone(); roofR.position.z = 2.25; roofR.rotation.x = 0.5; exterior.add(roofR);
+  const ridge = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.22, 0.5), tileRoof); ridge.position.set(0, 5.05, 0); exterior.add(ridge);
   // 三角妻
   const gableShape = new THREE.Shape([new THREE.Vector2(-4, 0), new THREE.Vector2(4, 0), new THREE.Vector2(0, 2.35)]);
   [-6, 6].forEach(x => {
     const geo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.1, bevelEnabled: false });
-    const gm = new THREE.Mesh(geo, extMat); gm.rotation.y = Math.PI / 2; gm.position.set(x, 2.75, 0); g.add(gm);
+    const gm = new THREE.Mesh(geo, extMat); gm.rotation.y = Math.PI / 2; gm.position.set(x, 2.75, 0); exterior.add(gm);
   });
   // 天井照明
   const lampLights: THREE.PointLight[] = [];
@@ -145,21 +148,21 @@ export function buildHouse(): HouseRefs {
   const aChimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.1, 0.55), brickMat);
   aChimney.position.set(-7.3, 6.1, 2.4); aChimney.castShadow = true; annex.add(aChimney);
   const aChimCap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.7), dark); aChimCap.position.set(-7.3, 7.2, 2.4); annex.add(aChimCap);
-  g.add(annex); colliders.push({ minX: -11.2, maxX: -6, minZ: 0.1, maxZ: 4.7 });
+  exterior.add(annex); colliders.push({ minX: -11.2, maxX: -6, minZ: 0.1, maxZ: 4.7 });
   // 本棟の煙突もレンガ色に
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), brickMat);
-  chimney.position.set(2.5, 4.9, -1.6); chimney.castShadow = true; g.add(chimney);
+  chimney.position.set(2.5, 4.9, -1.6); chimney.castShadow = true; exterior.add(chimney);
   // 本棟の柱・梁 (南面の構造材で古民家らしく)
   [[-6, 4.06], [6, 4.06], [-6, -4.06], [6, -4.06]].forEach(([x, z]) => {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.2), dark); post.position.set(x, 1.5, z); post.castShadow = true; g.add(post);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.75, 0.2), dark); post.position.set(x, 1.5, z); post.castShadow = true; exterior.add(post);
   });
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.18, 0.1), dark); beam.position.set(0, 2.68, 4.06); g.add(beam);
-  const beamN = beam.clone(); beamN.position.z = -4.06; g.add(beamN);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.18, 0.1), dark); beam.position.set(0, 2.68, 4.06); exterior.add(beam);
+  const beamN = beam.clone(); beamN.position.z = -4.06; exterior.add(beamN);
   // 南面の格子窓2つ
   [1.2, 5.3].forEach(x => {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.06), dark); f.position.set(x, 1.6, 4.11); g.add(f);
-    const s = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.04, 0.05), shojiMat); s.position.set(x, 1.6, 4.1); g.add(s);
-    [-0.28, 0.28].forEach(dx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.04, 0.06), dark); b.position.set(x + dx, 1.6, 4.15); g.add(b); });
+    const f = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 0.06), dark); f.position.set(x, 1.6, 4.11); exterior.add(f);
+    const s = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.04, 0.05), shojiMat); s.position.set(x, 1.6, 4.1); exterior.add(s);
+    [-0.28, 0.28].forEach(dx => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.04, 0.06), dark); b.position.set(x + dx, 1.6, 4.15); exterior.add(b); });
   });
   // 井戸 (庭)
   const well = new THREE.Group();
@@ -239,7 +242,7 @@ export function buildHouse(): HouseRefs {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.5), rubbleMat); r.position.set(x, .25, z); r.castShadow = true; g.add(r);
     colliders.push({ minX: x - .45, maxX: x + .45, minZ: z - .45, maxZ: z + .45 });
   });
-  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari, roofMaterial: tileRoof, extMaterial: extMat };
+  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari, roofMaterial: tileRoof, extMaterial: extMat, exterior };
 }
 
 /** 円(プレイヤー)とAABB群の衝突解決: 押し戻した位置を返す */
