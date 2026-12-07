@@ -24,3 +24,7 @@ button:active,button.on{background:#b5762a;border-color:#ffd9a0}
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(0,0,0,.85);padding:10px 16px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
 #toast.show{opacity:1}
 input[type=range]{flex:1}
+
+/* 視点ドラッグをブラウザのスクロール/引っ張り更新に奪われないため */
+html, body { overscroll-behavior: none; }
+#game { touch-action: none; }
