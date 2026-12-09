@@ -57,6 +57,8 @@ function applyQuality() {
 }
 
 const house = buildHouse(); scene.add(house.group);
+let activeColliders = house.colliders; // 0.10: モデル読込成功時にシェル準拠セット (collidersModel) へ切替
+let modelMode = false;
 const stage = buildStage(); scene.add(stage.group);
 let groundH: ((x: number, z: number) => number) | null = null;
 
@@ -124,6 +126,13 @@ const avatar = new THREE.Group();
   head.position.y = 1.72; avatar.add(head);
   avatar.visible = false; scene.add(avatar);
 }
+// テスト用デバッグフック (tests/*.mjs が位置取得・モード確認に使用)
+(window as any).__debug = {
+  pos: () => ({ x: player.x, z: player.z }),
+  setYaw: (r: number) => { player.yaw = player.tYaw = r; },
+  setPos: (x: number, z: number) => { player.x = x; player.z = z; player.vx = 0; player.vz = 0; },
+  modelMode: () => modelMode,
+};
 const keys = new Set<string>();
 addEventListener('keydown', e => {
   keys.add(e.code);
@@ -311,16 +320,20 @@ function tick() {
     player.vx += (wishX - player.vx) * acc; player.vz += (wishZ - player.vz) * acc;
     let nx = player.x + player.vx * dt;
     let nz = player.z + player.vz * dt;
-    [nx, nz] = resolveCollision(nx, nz, 0.35, house.colliders);
+    [nx, nz] = resolveCollision(nx, nz, 0.35, activeColliders);
     player.x = THREE.MathUtils.clamp(nx, -24, 24); player.z = THREE.MathUtils.clamp(nz, -24, 24);
-    const inHouse = Math.abs(player.x) < 6.2 && player.z > -4.2 && player.z < 5.4;
+    // 0.10: 床高の判定もモードで切替 (モデル時はシェルのフットプリント + 縁側デッキ)
+    const inHouse = modelMode
+      ? (player.x > -5.55 && player.x < 5.5 && player.z > -5.05 && player.z < 4.0) ||
+        (Math.abs(player.x) < 6.2 && player.z >= 4.0 && player.z < 5.4)
+      : Math.abs(player.x) < 6.2 && player.z > -4.2 && player.z < 5.4;
     const floorY = inHouse ? 0.15 : (groundH ? groundH(player.x, player.z) : 0);
     if (keys.has('Space') && player.y <= floorY + 0.01) player.vy = 4.2;
     player.vy -= 12 * dt; player.y += player.vy * dt; if (player.y < floorY) { player.y = floorY; player.vy = 0; }
     avatar.position.set(player.x, player.y, player.z); avatar.rotation.y = player.yaw + Math.PI;
     if (camMode === 1) {
       const bx = player.x + Math.sin(player.yaw) * 4.2, bz = player.z + Math.cos(player.yaw) * 4.2;
-      const [cx2, cz2] = resolveCollision(bx, bz, 0.3, house.colliders);
+      const [cx2, cz2] = resolveCollision(bx, bz, 0.3, activeColliders);
       camera.position.set(cx2, player.y + 2.1 - player.pitch * 1.6, cz2);
       camera.lookAt(player.x, player.y + 1.3, player.z);
     } else {
@@ -359,14 +372,20 @@ function tick() {
   loadPBRSet('clay_roof_tiles', 9, 3).then(s => applyPBR(house.roofMaterial, s, true)).catch(() => {});
   loadPBRSet('painted_plaster_wall', 4, 1).then(s => { applyPBR(house.wallMaterial, s, true); }).catch(() => {}); // 外壁は清潔な漆喰(手続き)を維持
   // 草壁家モデル (0.08〜, 0.09で外観シェルのみ): 読込成功後に手続き側の外観シェルと差し替える。失敗時は手続きハウスのまま。
+  // 0.10: 外観の差し替えと同じタイミングで、当たり判定と床もシェル準拠に切り替える (デュアルモード)。
+  //       読込失敗時は 0.07 来の手続き外壁コライダ + 12m×8m 床のまま (フォールバック不変)。
   loadModelHouse().then(g => {
     if (!g) return;
     scene.add(g);
     house.exterior.visible = false;
-    // 洋館棟コライダはモデルの無い区画 (モデル西壁より西の庭) を塞ぐだけになるため退役させる。
-    // それ以外のコライダは全て従来どおり (当たり判定は house.ts のみ)。
-    const ai = house.colliders.findIndex(c => c.minX === -11.2 && c.maxX === -6 && c.minZ === 0.1 && c.maxZ === 4.7);
-    if (ai >= 0) house.colliders.splice(ai, 1);
+    modelMode = true;
+    activeColliders = house.collidersModel;
+    // 床をシェルのフットプリント (x -5.55..5.5 / z -5.05..4.0) に合わせる (上面 y=0.15 は不変)
+    house.floorMesh.scale.set(11.05 / 12, 1, 9.05 / 8);
+    house.floorMesh.position.set(-0.025, 0.075, -0.525);
+    // 畳をシェル内寸 (西壁内面 -5.45 〜 間仕切り -1.56) にフィットさせる
+    house.tatamiGroup.scale.x = 0.909;
+    house.tatamiGroup.position.x = -0.119;
     (window as any).__modelHouse = true;
   }).catch(() => {});
   toast(loaded ? 'セーブデータを復元しました' : 'ようこそ！ 建築ボタンから家具を置けます');
