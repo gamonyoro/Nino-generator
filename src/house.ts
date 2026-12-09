@@ -19,6 +19,12 @@ export const FLOOR_MATS: Record<string, { name: string; color: number; rough: nu
 
 export interface HouseRefs {
   group: THREE.Group; colliders: Collider[];
+  /** 0.10: モデル外殻に合わせた当たり判定 (共有分 + シェル実測分)。モデル読込成功時に main.ts が切替える */
+  collidersModel: Collider[];
+  /** 0.10: 床メッシュ。モデル時にシェルのフットプリントへリサイズする */
+  floorMesh: THREE.Mesh;
+  /** 0.10: 畳グループ。モデル時にシェル内寸 (西壁内面〜間仕切り) へ寄せる */
+  tatamiGroup: THREE.Group;
   wallMaterial: THREE.MeshStandardMaterial; floorMaterial: THREE.MeshStandardMaterial;
   debris: THREE.Group; lampLights: THREE.PointLight[]; susuwatari: THREE.Group;
   roofMaterial: THREE.MeshStandardMaterial; extMaterial: THREE.MeshStandardMaterial;
@@ -39,6 +45,7 @@ function wallSeg(list: Collider[], mat: THREE.Material, x1: number, z1: number, 
 
 export function buildHouse(): HouseRefs {
   const g = new THREE.Group(); const colliders: Collider[] = [];
+  const outerOld: Collider[] = []; // 旧・手続き外壁ぶん (モデル不在時のフォールバック用に分離)
   const exterior = new THREE.Group(); exterior.name = 'exterior'; g.add(exterior);
   const wallMaterial = new THREE.MeshStandardMaterial({ color: WALL_MATS.shikkui.color, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
   const extMat = new THREE.MeshStandardMaterial({ color: 0xf0ead8, roughness: .95, map: surfaceTexture('plaster', 4, 1) });
@@ -50,18 +57,21 @@ export function buildHouse(): HouseRefs {
   // 土台・床 (12m x 8m, 床高0.15)
   const floor = new THREE.Mesh(new THREE.BoxGeometry(12, 0.15, 8), floorMaterial);
   floor.position.y = 0.075; floor.receiveShadow = true; g.add(floor);
-  // 和室の畳 (西側 4.5x5)
+  // 和室の畳 (西側 4.5x5)。0.10: モデル時にシェル内寸へ寄せるためグループ化
+  const tatamiGroup = new THREE.Group(); g.add(tatamiGroup);
   for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.03, 1.6), tatamiMat);
-    t.position.set(-5.2 + j * 1.48, 0.165, -3.1 + i * 1.65); t.receiveShadow = true; g.add(t);
+    t.position.set(-5.2 + j * 1.48, 0.165, -3.1 + i * 1.65); t.receiveShadow = true; tatamiGroup.add(t);
   }
   // 外壁: 南(+Z)に玄関ドア開口 x∈[3.4,4.4] と縁側開口 x∈[-5.5,-0.5] を空ける
-  exterior.add(wallSeg(colliders, extMat, -6, 4, -5, 4));
-  exterior.add(wallSeg(colliders, extMat, -1, 4, 3.4, 4));
-  exterior.add(wallSeg(colliders, extMat, 4.4, 4, 6, 4));
-  exterior.add(wallSeg(colliders, extMat, -6, -4, 6, -4)); // 北
-  exterior.add(wallSeg(colliders, extMat, -6, -4, -6, 4)); // 西
-  exterior.add(wallSeg(colliders, extMat, 6, -4, 6, 4));   // 東
+  // 0.10: 外壁ぶんは outerOld に分離 (モデル時はシェル実測コライダに差し替えるため)
+  exterior.add(wallSeg(outerOld, extMat, -6, 4, -5, 4));
+  exterior.add(wallSeg(outerOld, extMat, -1, 4, 3.4, 4));
+  exterior.add(wallSeg(outerOld, extMat, 4.4, 4, 6, 4));
+  exterior.add(wallSeg(outerOld, extMat, -6, -4, 6, -4)); // 北
+  exterior.add(wallSeg(outerOld, extMat, -6, -4, -6, 4)); // 西
+  exterior.add(wallSeg(outerOld, extMat, 6, -4, 6, 4));   // 東
+  colliders.push(...outerOld);
   // 南壁の開口上部（まぐさ）
   const lintel = new THREE.Mesh(new THREE.BoxGeometry(4, 0.6, T), extMat);
   lintel.position.set(-3, 2.45, 4); exterior.add(lintel);
@@ -148,7 +158,8 @@ export function buildHouse(): HouseRefs {
   const aChimney = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.1, 0.55), brickMat);
   aChimney.position.set(-7.3, 6.1, 2.4); aChimney.castShadow = true; annex.add(aChimney);
   const aChimCap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.7), dark); aChimCap.position.set(-7.3, 7.2, 2.4); annex.add(aChimCap);
-  exterior.add(annex); colliders.push({ minX: -11.2, maxX: -6, minZ: 0.1, maxZ: 4.7 });
+  exterior.add(annex);
+  { const ab: Collider = { minX: -11.2, maxX: -6, minZ: 0.1, maxZ: 4.7 }; colliders.push(ab); outerOld.push(ab); }
   // 本棟の煙突もレンガ色に
   const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 0.6), brickMat);
   chimney.position.set(2.5, 4.9, -1.6); chimney.castShadow = true; exterior.add(chimney);
@@ -242,7 +253,41 @@ export function buildHouse(): HouseRefs {
     const r = new THREE.Mesh(new THREE.DodecahedronGeometry(.5), rubbleMat); r.position.set(x, .25, z); r.castShadow = true; g.add(r);
     colliders.push({ minX: x - .45, maxX: x + .45, minZ: z - .45, maxZ: z + .45 });
   });
-  return { group: g, colliders, wallMaterial, floorMaterial, debris, lampLights, susuwatari, roofMaterial: tileRoof, extMaterial: extMat, exterior };
+  // ---- 0.10: 草壁家シェル (public/models/kusakabe.glb) 実測の当たり判定 ----
+  // GLB を gltf-transform で読み、歩行帯域 (y 0.25..2.45) の三角形を 0.1m グリッドへ
+  // 投影して支配的な壁面ラインを抽出した (括弧内は実測の壁厚範囲)。座標は焼き込み済み
+  // ゲーム座標。共有コライダ (間仕切り・設備・庭) はそのまま使い、外壁ぶんだけ差し替える。
+  const shellColliders: Collider[] = [
+    // 主棟・北壁 z≈-5.05 (実測 -5.15..-4.95)。北棟(C棟)への開口部は柱のみで壁がないため全幅を塞ぐ
+    { minX: -5.55, maxX: 5.5, minZ: -5.15, maxZ: -4.95 },
+    // 主棟・西壁 x≈-5.55 (実測 -5.65..-5.45)
+    { minX: -5.65, maxX: -5.45, minZ: -5.05, maxZ: 0.55 },
+    // 主棟・東壁 x≈5.4 (実測 5.25..5.55)
+    { minX: 5.25, maxX: 5.55, minZ: -5.05, maxZ: 0.55 },
+    // 南端 z≈4.0 (実測 3.9..4.1。別棟南壁と一致する区間含む)。玄関開口 x 3.4..4.4
+    { minX: -5.55, maxX: 3.4, minZ: 3.9, maxZ: 4.1 },
+    { minX: 4.4, maxX: 5.5, minZ: 3.9, maxZ: 4.1 },
+    // 主棟・南ガラス面 z≈0.55 (実測 0.45..0.65)。台所流し台 (x 3.7..5.5, z 0.15..0.75) が
+    // 玄関軸上に重なるため、開口はその西隣 x 2.2..3.2 にずらす (玄関→室内の動線は維持)
+    { minX: -5.45, maxX: 2.2, minZ: 0.45, maxZ: 0.65 },
+    { minX: 3.2, maxX: 5.5, minZ: 0.45, maxZ: 0.65 },
+    // 洋館棟・西壁 x≈-4.7 (実測 -4.78..-4.58)
+    { minX: -4.8, maxX: -4.55, minZ: -0.7, maxZ: 3.95 },
+    // 洋館棟・東壁 x≈-0.95 (実測 -1.15..-0.5)。書斎への入口として z 2.05..2.95 (0.9m) を開口。
+    // 北端はガラス面 (z 0.45..0.65) の北側までで止める: ここを塞ぐと和室ドア (間仕切り x=-1.5,
+    // 開口 z -0.8..0.2) への動線が 0.55m 幅の行き止まりに潰れ、和室に入れなくなるため。
+    // ガラス帯域と重なる z 0.45..0.65 はガラス面コライダ側で塞がっている
+    { minX: -1.1, maxX: -0.8, minZ: 0.65, maxZ: 2.05 },
+    { minX: -1.1, maxX: -0.8, minZ: 2.95, maxZ: 3.95 },
+    // 北棟 (C棟) 外壁: 内部は非プレイ領域。庭側からのすり抜け防止のみ
+    { minX: -5.0, maxX: -4.6, minZ: -10.5, maxZ: -4.9 },   // 西壁 x≈-4.8
+    { minX: -4.9, maxX: 1.8, minZ: -10.7, maxZ: -10.3 },  // 北壁 z≈-10.5
+    { minX: 1.35, maxX: 2.0, minZ: -10.5, maxZ: -4.9 },   // 東側 x≈1.65
+    // 北東の小屋状構造 (柱+屋根、実測 x 3.25..5.25 / z -10.75..-7.75)。屋根が頭の高さのため丸ごと塞ぐ
+    { minX: 3.2, maxX: 5.3, minZ: -10.8, maxZ: -7.7 },
+  ];
+  const collidersModel: Collider[] = [...colliders.filter(c => !outerOld.includes(c)), ...shellColliders];
+  return { group: g, colliders, collidersModel, floorMesh: floor, tatamiGroup, wallMaterial, floorMaterial, debris, lampLights, susuwatari, roofMaterial: tileRoof, extMaterial: extMat, exterior };
 }
 
 /** 円(プレイヤー)とAABB群の衝突解決: 押し戻した位置を返す */
